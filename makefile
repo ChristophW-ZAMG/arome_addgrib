@@ -1,11 +1,11 @@
 
-target = arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility     arome_ff_and_ddd aromehowalter  arometemponheights  arometrigger aromesymb_ww aromehowalter
+target = arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility     arome_ff_and_ddd aromehowalter  arometemponheights  arometrigger aromesymb_ww aromeshowalter
 
 all: $(target)
 
 clean:
 	rm -f *.o
-	rm -f arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility         arome_ff_and_ddd aromehowalter  arometemponheights  arometrigger aromesymb_ww aromehowalter 
+	rm -f arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility         arome_ff_and_ddd aromehowalter  arometemponheights  arometrigger aromesymb_ww aromeshowalter 
 
 cc_comp = icc
 
@@ -63,14 +63,14 @@ arome_ff_and_ddd.o: arome_ff_and_ddd.c
 	$(cc_comp) -c -I./gribw $<
 
 
-aromehowalter: aromehowalter.o func_show.o
-	$(f90_comp) -nofor-main func_show.o $< -L./gribw -lgribw -o $@
+aromeshowalter: aromeshowalter.o func_show.o
+	$(f90_comp) -g -nofor-main func_show.o $< -L./gribw -lgribw -o $@
 
-aromehowalter.o: aromehowalter.c
-	$(cc_comp) -c -I./gribw $<
+aromeshowalter.o: aromeshowalter.c
+	$(cc_comp) -g -c -I./gribw $<
 
-func_show.o: func_show.f90
-	$(f90_comp) -c $<
+func_show.o: func_show.f
+	$(f90_comp) -g -c $<
 
 
 arometrigger: arometrigger.o
