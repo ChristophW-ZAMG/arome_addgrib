@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
 /* These are definitions for find_snow */
   int ittt,itwb,ilev0;
   float t1,t2,twb1,twb2,t_test,twb_test,zsnowt,zsnowtwb,zsnow_;
-  float gam=0.005;
+  float gam=0.006; 
   
 /* These are definitions for smooth_snow */
   int i1,i2,j1,j2,ii,jj,di=2,dj=2;
