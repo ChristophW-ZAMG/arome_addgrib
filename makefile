@@ -83,6 +83,9 @@ arometrigger.o: arometrigger.c
 aromesymb_ww: aromesymb_ww.o make_symbol_and_ww.o
 	$(f90_comp)  -nofor-main make_symbol_and_ww.o $< -L./gribw -lgribw -o $@
 
+arome_symbol_ww: arome_symbol_ww.o make_symbol_and_ww.o
+	$(f90_comp)  -nofor-main make_symbol_and_ww.o $< -L./gribw -lgribw -o $@
+
 aromesymb_ww.o: aromesymb_ww.c
 	$(cc_comp) -c -I./gribw $<$
 
