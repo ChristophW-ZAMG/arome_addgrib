@@ -34,7 +34,7 @@ extern void vertintpollinextra_(float *, float *, int *, float *, float *);
 float pniveau[NLEV]={100.,150.,200.,300.,400.,500.,600.,650.,700.,750.,800.,
               825.,850.,875.,900.,910.,925.,940.,950.,960.,975.,990.,1000.};
 
-float hniveau[NLEVh]={100.};
+float hniveau[NLEVh]={3000.,2500.,2000.,1500.,1000.,800.,700.,500.};
 
 int prs2levcount (double prs) {
 int levi;
