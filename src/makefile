@@ -85,12 +85,12 @@ arometrigger.o: arometrigger.c
 aromesymb_ww: aromesymb_ww.o make_symbol_and_ww.o
 	$(cc_comp) make_symbol_and_ww.o $< -L../gribw -lgribw -o ../bin/$@
 aromesymb_ww.o: aromesymb_ww.c
-	$(cc_comp) -c -I../gribw $<$
+	$(cc_comp) -c -I../gribw $<
  
 arome_symbol_ww: arome_symbol_ww.o make_symbol_and_ww.o
 	$(cc_comp) make_symbol_and_ww.o $< -L../gribw -lgribw -o ../bin/$@
 arome_symbol_ww.o: arome_symbol_ww.c 
-	$(cc_comp) -c -I../gribw $<$
+	$(cc_comp) -c -I../gribw $<
 
 
 make_symbol_and_ww.o: make_symbol_and_ww.f90
