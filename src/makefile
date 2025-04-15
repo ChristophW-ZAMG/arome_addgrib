@@ -1,98 +1,53 @@
+SHELL = /bin/sh
 
-target = arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility arome_ff_and_ddd arometemponheights  arometrigger aromesymb_ww arome_symbol_ww aromeshowalter
+TARGET = temponheights.o VertIntpolLinExtra.o snowline.o visibility.o  func_show.o showalter.o trigger.o symbol_ww.o make_symbol_and_ww.o addgrib
 
-all: $(target)
+
+all: $(TARGET)
 
 clean:
-	rm -f *.o
-	rm -f arome_decum_radiation  aromegeopotheight  aromesnowline  arometotalprec  aromevisibility  arome_ff_and_ddd arometemponheights  arometrigger arome_symbol_ww aromesymb_ww aromeshowalter 
+	rm -f *.o *.so
+
+.PHONY: addgrib clean all
 
 cc_comp = icc
 
 f90_comp = ifort
 
-arometotalprec: arometotalprec.o
-	$(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
+CFLAGS = -Wall -fPIC -c
+FFLAGS = -fPIC -c 
 
-arometotalprec.o: arometotalprec.c
-	$(cc_comp) -c -I../gribw $<
+SOURCES = $(shell echo *.c *.f90)
+OBJECTS = $(shell echo *.o)
 
-
-aromegeopotheight: aromegeopotheight.o
-	 $(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
-
-aromegeopotheight.o: aromegeopotheight.c
-	 $(cc_comp) -c -I../gribw $<
-
-
-arome_decum_radiation: arome_decum_radiation.o
-	 $(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
-
-arome_decum_radiation.o: arome_decum_radiation.c
-	$(cc_comp) -c -I../gribw $<
-
-
-arometemponheights: arometemponheights.o VertIntpolLinExtra.o
-	$(f90_comp) -nofor-main VertIntpolLinExtra.o $< -L../gribw -lgribw -o ../bin/$@
-
-arometemponheights.o: arometemponheights.c
-	$(cc_comp) -c -I../gribw $<
+temponheights.o: temponheights.c
+	$(cc_comp) $(CFLAGS) $<
 
 
 VertIntpolLinExtra.o: VertIntpolLinExtra.f90
-	$(f90_comp) -c $<
+	$(f90_comp) $(FFLAGS) $<
 
+snowline.o: snowline.c
+	$(cc_comp) $(CFLAGS) $<
 
-aromesnowline: aromesnowline.o
-	$(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
+visibility.o: visibility.c
+	$(cc_comp) $(CFLAGS) $< 
 
-aromesnowline.o: aromesnowline.c
-	$(cc_comp) -c -I../gribw $<
+func_show.o: func_show.f90
+	$(f90_comp) $(FFLAGS) $<
 
+showalter.o: showalter.c 
+	$(cc_comp) -g -std=c89 -fPIC -c $< 
 
-aromevisibility: aromevisibility.o
-	$(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
-
-aromevisibility.o: aromevisibility.c
-	$(cc_comp) -c -I../gribw $<
-
-
-arome_ff_and_ddd: arome_ff_and_ddd.o
-	$(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
-
-arome_ff_and_ddd.o: arome_ff_and_ddd.c
-	$(cc_comp) -c -I../gribw $<
-
-
-aromeshowalter: aromeshowalter.o func_show.o
-	$(f90_comp) -g -nofor-main func_show.o $< -L../gribw -lgribw -o ../bin/$@
-
-aromeshowalter.o: aromeshowalter.c
-	$(cc_comp) -g -c -I../gribw $<
-
-
-func_show.o: func_show.f
-	$(f90_comp) -g -c $<
-
-
-arometrigger: arometrigger.o
-	$(cc_comp) $< -L../gribw -lgribw -o ../bin/$@
-
-arometrigger.o: arometrigger.c
-	$(cc_comp) -c -I../gribw $<
-
-
-aromesymb_ww: aromesymb_ww.o make_symbol_and_ww.o
-	$(cc_comp) make_symbol_and_ww.o $< -L../gribw -lgribw -o ../bin/$@
-aromesymb_ww.o: aromesymb_ww.c
-	$(cc_comp) -c -I../gribw $<
- 
-arome_symbol_ww: arome_symbol_ww.o make_symbol_and_ww.o
-	$(cc_comp) make_symbol_and_ww.o $< -L../gribw -lgribw -o ../bin/$@
-arome_symbol_ww.o: arome_symbol_ww.c 
-	$(cc_comp) -c -I../gribw $<
-
+trigger.o: trigger.c
+	$(cc_comp) $(CFLAGS) $<
 
 make_symbol_and_ww.o: make_symbol_and_ww.f90
-	$(f90_comp) -nofor-main -c $<
-	 
+	$(f90_comp) -nofor-main -fPIC -c $<
+
+symbol_ww.o: symbol_ww.c 
+	$(cc_comp) $(CFLAGS) $<
+
+
+addgrib: $(OBJECTS) 
+	$(f90_comp) -shared -o addgrib.so $(OBJECTS) -Wl,--allow-multiple-definition 
