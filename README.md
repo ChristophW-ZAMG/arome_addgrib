@@ -1,5 +1,58 @@
-## How to compile and build a shared object library on ATOS
-## Should be done in a makefile, though....  
+## Build with make
+
+    cd src
+    make                  # ATOS, Intel classic (icc/ifort), default
+    make COMP=intelx      # Cray / Intel oneAPI (icx/ifx)
+    make COMP=gnu         # gcc/gfortran
+    make test             # self test of snowline.c
+    make clean
+
+Load the modules listed below first. The manual commands below do the same.
+
+## Snowline variants (`linetype`)
+
+`snowline.c` provides two entry points with the same arrays
+(3-D index `k*nx*ny + i*ny + j`, levels from bottom to top; HGT in m, T in K, RH in %,
+topo in m, `pniveau` = pressure of each level in hPa as int64):
+
+    float *snowline   (HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow);            /* unchanged, = linetype 0 */
+    float *snowline_lt(HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow, linetype);  /* NULL on error */
+
+| linetype | variant | Tw / T threshold | |
+|---|---|---|---|
+| 0 | default, operational (Steinacker) | 1.5 / 3.0 C | identical to the old `snowline()`, bit for bit |
+| 2 | v2: higher transition wins, no evaluation below ground | 1.3 / 2.5 C | 5x5 smoothing |
+| 3 | v3: as v2 | 1.3 / 2.0 C | 5x5 smoothing |
+
+Numbering as in the Modellarium; 1, 4, 5 are reserved.
+
+C has no optional arguments, and with ctypes a missing argument is not detected (the
+C function reads garbage). The optional argument therefore lives in the Python wrapper:
+
+```python
+import ctypes
+import numpy as np
+
+lib = ctypes.CDLL("addgrib.so")
+f32 = np.ctypeslib.ndpointer(np.float32, flags="C_CONTIGUOUS")
+i64 = np.ctypeslib.ndpointer(np.int64, flags="C_CONTIGUOUS")
+lib.snowline_lt.argtypes = [f32, f32, f32, f32, i64,
+                            ctypes.c_int, ctypes.c_int, ctypes.c_int, f32, ctypes.c_int]
+lib.snowline_lt.restype = ctypes.c_void_p
+
+def snowline(hgt, t, rh, topo, plev_hpa, linetype=0):
+    """hgt, t, rh: (nlev, nx, ny) float32; topo: (nx, ny) float32; plev_hpa: (nlev,) int64"""
+    nlev, nx, ny = t.shape
+    zsnow = np.empty((nx, ny), np.float32)
+    if lib.snowline_lt(hgt, t, rh, topo, plev_hpa, nx, ny, nlev, zsnow, linetype) is None:
+        raise ValueError(f"snowline: unknown linetype {linetype}")
+    return zsnow
+```
+
+Without `linetype` the default (0) is computed. Existing callers of `snowline()`
+keep working unchanged.
+
+## How to compile manually and build a shared object library on ATOS
 
 
 module load prgenv/intel  

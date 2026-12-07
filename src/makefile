@@ -1,53 +1,73 @@
+# Build addgrib.so (shared library for the Python wrapper)
+#
+#   make                  ATOS, Intel classic (icc/ifort)        - default
+#   make COMP=intelx      Cray / Intel oneAPI (icx/ifx)
+#   make COMP=gnu         gcc/gfortran (e.g. for local tests)
+#   make test             self test of snowline.c (C compiler only)
+#   make clean
+#
+# Load the modules first, see README.md
+# (ATOS: prgenv/intel, intel/2021.4.0; Cray: PrgEnv-intel, intel-oneapi/2024.1).
+
 SHELL = /bin/sh
 
-TARGET = temponheights.o VertIntpolLinExtra.o snowline.o visibility.o  func_show.o showalter.o trigger.o symbol_ww.o make_symbol_and_ww.o addgrib
+COMP ?= intel
 
+ifeq ($(COMP),intel)
+  CC     = icc
+  FC     = ifort
+  CWARN  = -Wall
+else ifeq ($(COMP),intelx)
+  CC     = icx
+  FC     = ifx
+  CWARN  = -Wall -Wno-error=implicit-function-declaration
+else ifeq ($(COMP),gnu)
+  CC     = gcc
+  FC     = gfortran
+  CWARN  = -Wall
+  LIBS   = -lm
+else
+  $(error unknown COMP=$(COMP), use intel, intelx or gnu)
+endif
 
-all: $(TARGET)
+CFLAGS  = $(CWARN) -fPIC
+FFLAGS  = -fPIC
+LDFLAGS = -shared -Wl,--allow-multiple-definition
+
+LIB = addgrib.so
+
+OBJECTS = snowline.o trigger.o visibility.o make_symbol_and_ww.o symbol_ww.o \
+          func_show.o showalter.o VertIntpolLinExtra.o temponheights.o
+
+.PHONY: all clean test
+
+all: $(LIB)
+
+$(LIB): $(OBJECTS)
+	$(FC) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
+
+snowline.o: snowline.c snowline.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# showalter.c is old-style C
+showalter.o: showalter.c
+	$(CC) -g -std=c89 -fPIC -c $< -o $@
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# func_show: fixed-form source, as in README.md (func_show.f90 is not used)
+func_show.o: func_show.f
+	$(FC) $(FFLAGS) -c $< -o $@
+
+%.o: %.f90
+	$(FC) $(FFLAGS) -c $< -o $@
+
+tests/test_snowline: tests/test_snowline.c snowline.c snowline.h
+	$(CC) $(CWARN) -o $@ tests/test_snowline.c snowline.c -lm
+
+test: tests/test_snowline
+	./tests/test_snowline
 
 clean:
-	rm -f *.o *.so
-
-.PHONY: addgrib clean all
-
-cc_comp = icc
-
-f90_comp = ifort
-
-CFLAGS = -Wall -fPIC -c
-FFLAGS = -fPIC -c 
-
-SOURCES = $(shell echo *.c *.f90)
-OBJECTS = $(shell echo *.o)
-
-temponheights.o: temponheights.c
-	$(cc_comp) $(CFLAGS) $<
-
-
-VertIntpolLinExtra.o: VertIntpolLinExtra.f90
-	$(f90_comp) $(FFLAGS) $<
-
-snowline.o: snowline.c
-	$(cc_comp) $(CFLAGS) $<
-
-visibility.o: visibility.c
-	$(cc_comp) $(CFLAGS) $< 
-
-func_show.o: func_show.f90
-	$(f90_comp) $(FFLAGS) $<
-
-showalter.o: showalter.c 
-	$(cc_comp) -g -std=c89 -fPIC -c $< 
-
-trigger.o: trigger.c
-	$(cc_comp) $(CFLAGS) $<
-
-make_symbol_and_ww.o: make_symbol_and_ww.f90
-	$(f90_comp) -nofor-main -fPIC -c $<
-
-symbol_ww.o: symbol_ww.c 
-	$(cc_comp) $(CFLAGS) $<
-
-
-addgrib: $(OBJECTS) 
-	$(f90_comp) -shared -o addgrib.so $(OBJECTS) -Wl,--allow-multiple-definition 
+	rm -f *.o *.mod $(LIB) tests/test_snowline

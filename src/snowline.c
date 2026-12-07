@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <math.h>
 #include <float.h>
+#include <stdint.h>
+#include "snowline.h"
 
 /*
  * This prog reads T, RH, PHI, topo from GRIB and creates a new GRIB record 
@@ -142,3 +144,167 @@ float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_a
   return zsnow_arr2d;
 }
 
+
+/* ======================================================================
+ * Variants of the snowline (linetype), see README.md
+ *
+ *   linetype 0 : default, operational routine above (Steinacker,
+ *                Tw 1.5 C / T 3.0 C), unchanged
+ *   linetype 2 : v2, corrected search (pick_higher, skip_underground),
+ *                Tw 1.3 C / T 2.5 C (thresholds as in ICON/COSMO)
+ *   linetype 3 : v3, as v2 with T 2.0 C
+ *
+ * Numbering follows the Modellarium (snowline_v1 ... snowline_v5);
+ * 1, 4 and 5 are reserved for the remaining variants.
+ * ====================================================================== */
+
+/*
+ * One column. Levels from bottom to top (index 0 = highest pressure).
+ * H: height of the levels in m, T: temperature in K, TW: wet-bulb
+ * temperature in K, Z: model orography in m.
+ * Thresholds in deg C. The three switches select the variant:
+ *
+ *                     v0  v1  v2..v5
+ *   stop_at_ground     1   0   1
+ *   skip_underground   0   0   1
+ *   pick_higher        0   1   1
+ *
+ * *flag (optional) is set to 1 if no transition was found in the profile
+ * and the value comes from the extrapolation with gam = 6 K/km.
+ * Values below 1 m are set to 0. No smoothing.
+ */
+float sl_column(const float *H, const float *T, const float *TW, float Z, int nlev,
+                float t_crit_c, float twb_crit_c,
+                int stop_at_ground, int skip_underground, int pick_higher, int *flag)
+{
+   const float gam = 0.006;
+   float tc  = t_crit_c   + cT;
+   float twc = twb_crit_c + cT;
+   float t, w, z, z_t, z_w, z_x, zt, zw;
+   int il, up, fl;
+
+#define SL_ABOVE(k) (stop_at_ground ? (H[k] > Z) : 1)
+
+   /* 1. from the top downwards as long as T < twc (sic, as in the original) */
+   il = nlev - 1;
+   while (T[il] < twc && il > 0 && SL_ABOVE(il)) il--;
+   il++;
+
+   /* 2. further down to the first hit, the lowest level or (stop_at_ground)
+         the first level below ground */
+   do {
+      il--;
+      t = T[il];
+      w = TW[il];
+   } while (t < tc && w < twc && il > 0 && SL_ABOVE(il));
+
+#undef SL_ABOVE
+
+   /* 3. transitions between the stop level il and the level above */
+   up  = (il + 1 < nlev) ? il + 1 : nlev - 1;
+   z_t = (T[il]  != T[up])  ? H[il] + (H[up] - H[il]) * (tc  - T[il])  / (T[up]  - T[il])  : H[il];
+   z_w = (TW[il] != TW[up]) ? H[il] + (H[up] - H[il]) * (twc - TW[il]) / (TW[up] - TW[il]) : H[il];
+   z_x = H[il] + (T[il] - tc) / gam;
+
+   if (skip_underground && stop_at_ground &&
+       (!(H[il] > Z) || !isfinite(T[il]) || !isfinite(TW[il]))) {
+      /* stop level below ground (or missing): use the lowest level above
+         ground, the criteria are not met there */
+      il = up;
+      z  = H[il] + (T[il] - tc) / gam;
+      fl = 1;
+   } else if (pick_higher) {
+      zt = (t >= tc)  ? z_t : -INFINITY;
+      zw = (w >= twc) ? z_w : -INFINITY;
+      z  = (zt > zw) ? zt : zw;
+      fl = (z == -INFINITY);
+      if (fl) z = z_x;
+   } else {
+      /* v0: the T transition always wins */
+      if      (t >= tc)  { z = z_t; fl = 0; }
+      else if (w >= twc) { z = z_w; fl = 0; }
+      else               { z = z_x; fl = 1; }
+   }
+   if (z < 1.0) z = 0.0;
+   if (flag) *flag = fl;
+   return z;
+}
+
+/*
+ * Box mean over (2*di+1) x (2*dj+1) points, index i*ny+j.
+ * At the border only the available points are averaged,
+ * missing values (NaN) are not counted.
+ */
+void sl_box_mean(const float *in, float *out, int nx, int ny, int di, int dj)
+{
+   int i, j, ii, jj, i1, i2, j1, j2, n;
+   float sum, v;
+
+   for (i = 0; i < nx; i++) {
+      i1 = (i - di < 0) ? 0 : i - di;
+      i2 = (i + di >= nx) ? nx - 1 : i + di;
+      for (j = 0; j < ny; j++) {
+         j1 = (j - dj < 0) ? 0 : j - dj;
+         j2 = (j + dj >= ny) ? ny - 1 : j + dj;
+         sum = 0.;
+         n = 0;
+         for (ii = i1; ii <= i2; ii++) {
+            for (jj = j1; jj <= j2; jj++) {
+               v = in[ii*ny+jj];
+               if (!isnan(v)) { sum += v; n++; }
+            }
+         }
+         out[i*ny+j] = (n > 0) ? sum / n : NAN;
+      }
+   }
+}
+
+/*
+ * Snowline field with selectable variant (linetype 0, 2, 3).
+ * Same arguments and array layout as snowline(), plus linetype.
+ * linetype 0 calls snowline() unchanged.
+ * Returns zsnow_arr2d, or NULL for an unknown linetype or out of memory.
+ */
+float *snowline_lt(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d,
+                   int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d, int linetype)
+{
+   float t_crit_c, twb_crit_c;
+   float *col, *raw;
+   int i, j, k, n = nx * ny;
+
+   switch (linetype) {
+      case 0:
+         return snowline(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev, zsnow_arr2d);
+      case 2: t_crit_c = 2.5; twb_crit_c = 1.3; break;
+      case 3: t_crit_c = 2.0; twb_crit_c = 1.3; break;
+      default:
+         fprintf(stderr, "snowline_lt: unknown linetype %d (allowed: 0, 2, 3)\n", linetype);
+         return NULL;
+   }
+
+   col = (float *) malloc(3 * nlev * sizeof(float));   /* H, T, Tw of one column */
+   raw = (float *) malloc(n * sizeof(float));
+   if (col == NULL || raw == NULL) {
+      free(col); free(raw);
+      fprintf(stderr, "snowline_lt: out of memory\n");
+      return NULL;
+   }
+
+   for (i = 0; i < nx; i++) {
+      for (j = 0; j < ny; j++) {
+         for (k = 0; k < nlev; k++) {
+            col[k]          = HGT_arr3d[k*n+i*ny+j];
+            col[nlev+k]     = T_arr3d[k*n+i*ny+j];
+            col[2*nlev+k]   = Tw(1e2*pniveau[k], T_arr3d[k*n+i*ny+j], 0.01*RH_arr3d[k*n+i*ny+j]);
+         }
+         raw[i*ny+j] = sl_column(col, col+nlev, col+2*nlev, topo_arr2d[i*ny+j], nlev,
+                                 t_crit_c, twb_crit_c, 1, 1, 1, NULL);
+      }
+   }
+
+   sl_box_mean(raw, zsnow_arr2d, nx, ny, 2, 2);
+
+   free(col);
+   free(raw);
+   return zsnow_arr2d;
+}
