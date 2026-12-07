@@ -48,6 +48,29 @@ float Tw (float p, float T, float rh)
   return twet;
 }
 
+/* ======================================================================
+ * Entry points (prototypes in snowline.h)
+ *
+ *   snowline(...)              default, called by the Python wrapper:
+ *                              -> snowline_lt(..., SNOWLINE_DEFAULT_LINETYPE)
+ *                              SNOWLINE_DEFAULT_LINETYPE = 2 (v2), see snowline.h
+ *   snowline_lt(..., linetype) chooses the variant:
+ *                              2 (v2), 3 (v3) -> sl_column() per point, sl_box_mean()
+ *                              0 (v0)         -> snowline_v0()
+ *   snowline_v0(...)           former operational snowline(), code unchanged
+ * ====================================================================== */
+
+/*
+ * Default snowline: v2 (linetype 2). Same interface as before.
+ * For v0 or v3 use snowline_lt().
+ */
+float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d,
+                int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d)
+{
+   return snowline_lt(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev,
+                      zsnow_arr2d, SNOWLINE_DEFAULT_LINETYPE);
+}
+
 /*
  * v0: operational routine (Steinacker), unchanged code of the former
  * snowline(). Called with linetype 0.
@@ -311,15 +334,4 @@ float *snowline_lt(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *top
    free(col);
    free(raw);
    return zsnow_arr2d;
-}
-
-/*
- * Default snowline: v2 (linetype 2). Same interface as before.
- * For v0 or v3 use snowline_lt().
- */
-float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d,
-                int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d)
-{
-   return snowline_lt(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev,
-                      zsnow_arr2d, SNOWLINE_DEFAULT_LINETYPE);
 }
