@@ -11,20 +11,24 @@ Load the modules listed below first. The manual commands below do the same.
 
 ## Snowline variants (`linetype`)
 
-`snowline.c` provides two entry points with the same arrays
+`snowline.c` provides these entry points with the same arrays
 (3-D index `k*nx*ny + i*ny + j`, levels from bottom to top; HGT in m, T in K, RH in %,
 topo in m, `pniveau` = pressure of each level in hPa as int64):
 
-    float *snowline   (HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow);            /* unchanged, = linetype 0 */
+    float *snowline   (HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow);            /* default = v2 */
     float *snowline_lt(HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow, linetype);  /* NULL on error */
+    float *snowline_v0(HGT, T, RH, topo, pniveau, nx, ny, nlev, zsnow);            /* = linetype 0 */
 
 | linetype | variant | Tw / T threshold | |
 |---|---|---|---|
-| 0 | default, operational (Steinacker) | 1.5 / 3.0 C | identical to the old `snowline()`, bit for bit |
-| 2 | v2: higher transition wins, no evaluation below ground | 1.3 / 2.5 C | 5x5 smoothing |
+| 2 | **v2, default**: higher transition wins, no evaluation below ground | 1.3 / 2.5 C | 5x5 smoothing |
+| 0 | v0: former operational routine (Steinacker) | 1.5 / 3.0 C | code unchanged, output identical to the former `snowline()` |
 | 3 | v3: as v2 | 1.3 / 2.0 C | 5x5 smoothing |
 
 Numbering as in the Modellarium; 1, 4, 5 are reserved.
+
+**Note:** `snowline()` now computes v2. The former operational result is
+available with `linetype=0` (or `snowline_v0()`).
 
 C has no optional arguments, and with ctypes a missing argument is not detected (the
 C function reads garbage). The optional argument therefore lives in the Python wrapper:
@@ -40,7 +44,7 @@ lib.snowline_lt.argtypes = [f32, f32, f32, f32, i64,
                             ctypes.c_int, ctypes.c_int, ctypes.c_int, f32, ctypes.c_int]
 lib.snowline_lt.restype = ctypes.c_void_p
 
-def snowline(hgt, t, rh, topo, plev_hpa, linetype=0):
+def snowline(hgt, t, rh, topo, plev_hpa, linetype=2):
     """hgt, t, rh: (nlev, nx, ny) float32; topo: (nx, ny) float32; plev_hpa: (nlev,) int64"""
     nlev, nx, ny = t.shape
     zsnow = np.empty((nx, ny), np.float32)
@@ -49,8 +53,8 @@ def snowline(hgt, t, rh, topo, plev_hpa, linetype=0):
     return zsnow
 ```
 
-Without `linetype` the default (0) is computed. Existing callers of `snowline()`
-keep working unchanged.
+Without `linetype` the default v2 is computed; v0 and v3 only if `linetype=0` or `3`
+is passed. Existing callers of `snowline()` keep working, but now get v2.
 
 ## How to compile manually and build a shared object library on ATOS
 

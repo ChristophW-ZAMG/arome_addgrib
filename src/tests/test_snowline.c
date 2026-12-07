@@ -83,7 +83,7 @@ int main(void)
       Case *c = &cases[ic];
       fill(c, H, T, RH, TW);
 
-      snowline(H, T, RH, &c->topo, plev, 1, 1, NLEV, &z);
+      snowline_v0(H, T, RH, &c->topo, plev, 1, 1, NLEV, &z);
       check("v0", c->name, z, c->v0, 1.0);
       snowline_lt(H, T, RH, &c->topo, plev, 1, 1, NLEV, &z, 0);
       check("lt0", c->name, z, c->v0, 1.0);
@@ -93,6 +93,8 @@ int main(void)
 
       snowline_lt(H, T, RH, &c->topo, plev, 1, 1, NLEV, &z, 2);
       check("v2", c->name, z, c->v2, 1.0);
+      snowline(H, T, RH, &c->topo, plev, 1, 1, NLEV, &z);
+      check("dflt", c->name, z, c->v2, 1.0);
       sl_column(H, T, TW, c->topo, NLEV, 2.5, 1.3, 1, 1, 1, &flag);
       if (flag != c->flag_v2) { nfail++; printf("  flag %-14s got %d want %d FAIL\n", c->name, flag, c->flag_v2); }
 
@@ -100,7 +102,7 @@ int main(void)
       check("v3", c->name, z, c->v3, 1.0);
    }
 
-   printf("sl_column with v0 switches == operational snowline() (random columns)\n");
+   printf("sl_column with v0 switches == snowline_v0() (random columns)\n");
    srand(12345);
    ndiff = 0;
    for (n = 0; n < 20000; n++) {
@@ -108,7 +110,7 @@ int main(void)
       int k;
       random_column(H, T, RH, &topo);
       for (k = 0; k < NLEV; k++) TW[k] = Tw(1e2*plev[k], T[k], 0.01*RH[k]);
-      snowline(H, T, RH, &topo, plev, 1, 1, NLEV, &z);
+      snowline_v0(H, T, RH, &topo, plev, 1, 1, NLEV, &z);
       zz = sl_column(H, T, TW, topo, NLEV, 3.0, 1.5, 1, 0, 0, NULL);
       if (z != zz) ndiff++;
    }

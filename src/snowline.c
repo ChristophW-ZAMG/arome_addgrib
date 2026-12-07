@@ -48,7 +48,11 @@ float Tw (float p, float T, float rh)
   return twet;
 }
 
-float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d, int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d) {
+/*
+ * v0: operational routine (Steinacker), unchanged code of the former
+ * snowline(). Called with linetype 0.
+ */
+float *snowline_v0(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d, int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d) {
 
    int i, j, ilev;
 
@@ -148,10 +152,10 @@ float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_a
 /* ======================================================================
  * Variants of the snowline (linetype), see README.md
  *
- *   linetype 0 : default, operational routine above (Steinacker,
- *                Tw 1.5 C / T 3.0 C), unchanged
- *   linetype 2 : v2, corrected search (pick_higher, skip_underground),
- *                Tw 1.3 C / T 2.5 C (thresholds as in ICON/COSMO)
+ *   linetype 2 : v2, DEFAULT: corrected search (pick_higher,
+ *                skip_underground), Tw 1.3 C / T 2.5 C (as in ICON/COSMO)
+ *   linetype 0 : v0, former operational routine snowline_v0() above
+ *                (Steinacker, Tw 1.5 C / T 3.0 C), unchanged
  *   linetype 3 : v3, as v2 with T 2.0 C
  *
  * Numbering follows the Modellarium (snowline_v1 ... snowline_v5);
@@ -262,7 +266,7 @@ void sl_box_mean(const float *in, float *out, int nx, int ny, int di, int dj)
 /*
  * Snowline field with selectable variant (linetype 0, 2, 3).
  * Same arguments and array layout as snowline(), plus linetype.
- * linetype 0 calls snowline() unchanged.
+ * linetype 0 calls snowline_v0() (former operational code, unchanged).
  * Returns zsnow_arr2d, or NULL for an unknown linetype or out of memory.
  */
 float *snowline_lt(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d,
@@ -274,7 +278,7 @@ float *snowline_lt(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *top
 
    switch (linetype) {
       case 0:
-         return snowline(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev, zsnow_arr2d);
+         return snowline_v0(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev, zsnow_arr2d);
       case 2: t_crit_c = 2.5; twb_crit_c = 1.3; break;
       case 3: t_crit_c = 2.0; twb_crit_c = 1.3; break;
       default:
@@ -307,4 +311,15 @@ float *snowline_lt(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *top
    free(col);
    free(raw);
    return zsnow_arr2d;
+}
+
+/*
+ * Default snowline: v2 (linetype 2). Same interface as before.
+ * For v0 or v3 use snowline_lt().
+ */
+float *snowline(float *HGT_arr3d, float *T_arr3d, float *RH_arr3d, float *topo_arr2d,
+                int64_t *pniveau, int nx, int ny, int nlev, float *zsnow_arr2d)
+{
+   return snowline_lt(HGT_arr3d, T_arr3d, RH_arr3d, topo_arr2d, pniveau, nx, ny, nlev,
+                      zsnow_arr2d, SNOWLINE_DEFAULT_LINETYPE);
 }
