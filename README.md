@@ -20,14 +20,19 @@ Load the modules listed below first. The manual commands below do the same.
 Arrays as for `snowline` (3-D index `k*nx*ny + i*ny + j`, levels bottom to top;
 `pniveau` int64 in hPa); `twb_crit` and `t_crit` are passed as C `float`.
 
-In the Python wrapper (`python/`) the variant is chosen in the config section
-`[grb.snowline]` / `[grb2.snowline]`:
+## Python wrapper (`python/`)
 
-    type = 0              # 0 = operational snowline (default), 2 = snowline_v2
-    # twb_crit = 1.3      # type 2 only, deg C (default 1.3)
-    # t_crit = 2.5        # type 2 only, deg C (default 2.5; 2.0 gives v3)
+`python/` holds the addgrib wrapper (`addgrib.py`, `calculations.py`, `addgrib_utils.py`,
+`config_addgrib_AT10.toml`). The snowline variant is chosen in the config section
+`[grb.snowline]` / `[grb2.snowline]`. **Operational setting: v3**
 
-Only one variant is written per run (same GRIB parameter).
+    type = 2              # 0 = former operational snowline, 2 = snowline_v2
+    twb_crit = 1.3        # type 2 only, deg C
+    t_crit = 2.0          # type 2 only, deg C (2.0 = v3, 2.5 = v2)
+
+Without `type` the former snowline (type 0) is used; without `twb_crit` / `t_crit`
+type 2 uses 1.3 / 2.5 (v2). Only one variant is written per run (same GRIB parameter).
+`type = 2` needs an `addgrib.so` that contains `snowline_v2` (build with `make`).
 
 ## How to compile manually and build a shared object library on ATOS
 
