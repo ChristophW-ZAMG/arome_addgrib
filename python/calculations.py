@@ -178,10 +178,22 @@ def snowline(ds, dict, logger, *args):
     # Call c-Routine. 3-d array of shape (nlev, nx, ny) translates to c-array of size (nlev*nx*ny). To loop through this array the gridpoints can be accessed
     # in c by arr[k*nx*ny+i*ny+j] where k is the loopvariable over nlev, i for nx and j for ny. Relative humidity is not in the same units in grib1 and grib2,
     # so we multiply by a factor given in the config-file
-    utils._addgrib.snowline(np.squeeze(geopot['z'].values/9.81), np.squeeze(temp['t'].values), 
+    # Variant from the config: type = 0 (default) operational snowline,
+    # type = 2 snowline_v2 with thresholds twb_crit / t_crit in deg C (default 1.3 / 2.5; t_crit = 2.0 gives v3)
+    c_snowline = utils._addgrib.snowline
+    thresholds = ()
+    if dict.get("type", 0) == 2:
+        c_snowline = utils._addgrib.snowline_v2
+        c_snowline.argtypes = utils._addgrib.snowline.argtypes + (ctypes.c_float, ctypes.c_float)
+        c_snowline.restype = utils._addgrib.snowline.restype
+        thresholds = (dict.get("twb_crit", 1.3), dict.get("t_crit", 2.5))
+    elif dict.get("type", 0) != 0:
+        raise ValueError(f"snowline: unknown type {dict['type']} in config, allowed: 0, 2")
+
+    c_snowline(np.squeeze(geopot['z'].values/9.81), np.squeeze(temp['t'].values), 
                             np.squeeze(rhum[list(rhum.data_vars)[0]].values*dict["factors"]["RHUM"]), np.squeeze(orog[list(orog.data_vars)[0]].values/9.81),
                             np.array(pniveaus), temp['t'].values.shape[-2], temp['t'].values.shape[-1], len(dict["infields"]["TEMP"]["level"]),
-                            zsnow)
+                            zsnow, *thresholds)
     return create_fieldlist(dict["outfields"], ds.sel(dict["clonefield"]), zsnow)
 
 def trigger(ds, dict, logger, *args):
